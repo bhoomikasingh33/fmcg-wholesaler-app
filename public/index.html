@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FMCG Wholesaler Manager</title>
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<div id="loginScreen" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">📦</div>
+    <h1>FMCG Wholesaler Manager</h1>
+    <p class="muted">Sign in to manage inventory, billing &amp; staff</p>
+    <form id="loginForm">
+      <label>Username</label>
+      <input type="text" id="loginUsername" placeholder="admin" required />
+      <label>Password</label>
+      <input type="password" id="loginPassword" placeholder="••••••••" required />
+      <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      <p id="loginError" class="error-text"></p>
+    </form>
+    <p class="hint">Demo logins: <b>admin / admin123</b> or <b>staff / staff123</b></p>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP ==================== -->
+<div id="app" class="app-wrap hidden">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-icon">📦</span>
+      <span class="brand-text">FMCG Manager</span>
+    </div>
+    <nav class="nav">
+      <button class="nav-btn active" data-view="dashboard">🏠 Dashboard</button>
+      <button class="nav-btn" data-view="inventory">🧴 Inventory</button>
+      <button class="nav-btn" data-view="billing">🧾 New Bill</button>
+      <button class="nav-btn" data-view="bills">📄 Bill History</button>
+      <button class="nav-btn" data-view="analytics">📊 Analytics</button>
+      <button class="nav-btn" data-view="staff">👥 Staff</button>
+      <button class="nav-btn" data-view="attendance">🕒 Attendance</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div id="userBadge" class="user-badge"></div>
+      <button id="logoutBtn" class="btn btn-outline btn-block">Log Out</button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main">
+
+    <!-- ---------- DASHBOARD ---------- -->
+    <section id="view-dashboard" class="view">
+      <div class="view-header">
+        <h1>Dashboard</h1>
+        <p class="muted">A quick look at today's business.</p>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Today's Sales</div>
+          <div class="stat-value" id="statTodayTotal">₹0</div>
+          <div class="stat-sub" id="statTodayBills">0 bills</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">This Month's Sales</div>
+          <div class="stat-value" id="statMonthTotal">₹0</div>
+          <div class="stat-sub" id="statMonthBills">0 bills</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Products Tracked</div>
+          <div class="stat-value" id="statTotalProducts">0</div>
+          <div class="stat-sub" id="statTotalUnits">0 units in stock</div>
+        </div>
+        <div class="stat-card stat-warning">
+          <div class="stat-label">Low Stock Alerts</div>
+          <div class="stat-value" id="statLowStock">0</div>
+          <div class="stat-sub">need reordering</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Sales — Last 14 Days</h3>
+          <canvas id="dashDailyChart" height="180"></canvas>
+        </div>
+        <div class="card">
+          <h3>⚠️ Low Stock Products</h3>
+          <div id="lowStockList" class="simple-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🏆 Top Selling Products (All Time)</h3>
+        <div id="topProductsList" class="simple-list"></div>
+      </div>
+    </section>
+
+    <!-- ---------- INVENTORY ---------- -->
+    <section id="view-inventory" class="view hidden">
+      <div class="view-header">
+        <h1>Inventory</h1>
+        <p class="muted">Manage stock by SKU and flavor. Stock updates automatically on every sale.</p>
+      </div>
+
+      <div class="toolbar">
+        <input type="text" id="invSearch" placeholder="🔍 Search by name, flavor or SKU..." class="search-input" />
+        <button class="btn btn-primary" id="openAddProductBtn">+ Add Product</button>
+      </div>
+
+      <div class="card table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Product</th>
+              <th>Flavor</th>
+              <th>Category</th>
+              <th>Unit</th>
+              <th>Cost Price</th>
+              <th>Sell Price</th>
+              <th>Stock</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ---------- NEW BILL ---------- -->
+    <section id="view-billing" class="view hidden">
+      <div class="view-header">
+        <h1>New Bill</h1>
+        <p class="muted">Create a digital bill. Stock deducts instantly when the bill is saved.</p>
+      </div>
+
+      <div class="grid-billing">
+        <div class="card">
+          <h3>1. Add Products</h3>
+          <input type="text" id="billSearch" placeholder="🔍 Search product by name, flavor or SKU..." class="search-input" />
+          <div id="billProductResults" class="product-pick-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>2. Bill Details</h3>
+          <div id="billItems" class="bill-items"></div>
+          <p id="billEmptyMsg" class="muted small">No items added yet. Search and add products on the left.</p>
+
+          <div class="bill-customer">
+            <div class="form-row">
+              <div class="form-col">
+                <label>Customer Name (optional)</label>
+                <input type="text" id="custName" placeholder="Walk-in Customer" />
+              </div>
+              <div class="form-col">
+                <label>Phone (optional)</label>
+                <input type="text" id="custPhone" placeholder="9800000000" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-col">
+                <label>Discount %</label>
+                <input type="number" id="billDiscount" value="0" min="0" max="100" />
+              </div>
+              <div class="form-col">
+                <label>Tax %</label>
+                <input type="number" id="billTax" value="0" min="0" max="100" />
+              </div>
+              <div class="form-col">
+                <label>Payment Mode</label>
+                <select id="billPayment">
+                  <option>Cash</option>
+                  <option>UPI</option>
+                  <option>Card</option>
+                  <option>Credit</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="bill-totals">
+            <div class="row"><span>Subtotal</span><span id="sumSubtotal">₹0.00</span></div>
+            <div class="row"><span>Discount</span><span id="sumDiscount">₹0.00</span></div>
+            <div class="row"><span>Tax</span><span id="sumTax">₹0.00</span></div>
+            <div class="row row-grand"><span>Grand Total</span><span id="sumGrand">₹0.00</span></div>
+          </div>
+
+          <button class="btn btn-primary btn-block" id="saveBillBtn">✅ Generate Bill</button>
+          <p id="billError" class="error-text"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- BILL HISTORY ---------- -->
+    <section id="view-bills" class="view hidden">
+      <div class="view-header">
+        <h1>Bill History</h1>
+        <p class="muted">Browse and reprint past bills.</p>
+      </div>
+
+      <div class="toolbar">
+        <label class="inline-label">From <input type="date" id="billsFrom" /></label>
+        <label class="inline-label">To <input type="date" id="billsTo" /></label>
+        <button class="btn btn-outline" id="billsFilterBtn">Filter</button>
+      </div>
+
+      <div class="card table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Date</th>
+              <th>Customer</th>
+              <th>Items</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="billsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ---------- ANALYTICS ---------- -->
+    <section id="view-analytics" class="view hidden">
+      <div class="view-header">
+        <h1>Financial Analytics</h1>
+        <p class="muted">Daily, monthly and overall sales performance.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Daily Sales (Last 14 Days)</h3>
+          <canvas id="analyticsDailyChart" height="200"></canvas>
+        </div>
+        <div class="card">
+          <h3>Monthly Sales (Last 12 Months)</h3>
+          <canvas id="analyticsMonthlyChart" height="200"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Top Selling Products</h3>
+        <canvas id="analyticsTopProductsChart" height="120"></canvas>
+      </div>
+    </section>
+
+    <!-- ---------- STAFF ---------- -->
+    <section id="view-staff" class="view hidden">
+      <div class="view-header">
+        <h1>Staff</h1>
+        <p class="muted">Manage employees for attendance tracking.</p>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn btn-primary" id="openAddStaffBtn">+ Add Staff Member</button>
+      </div>
+
+      <div class="card table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Phone</th>
+              <th>Daily Wage</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="staffTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ---------- ATTENDANCE ---------- -->
+    <section id="view-attendance" class="view hidden">
+      <div class="view-header">
+        <h1>Attendance &amp; Performance</h1>
+        <p class="muted">Mark daily attendance and see how staff presence correlates with sales.</p>
+      </div>
+
+      <div class="card">
+        <h3>Mark Attendance</h3>
+        <div class="form-row">
+          <div class="form-col">
+            <label>Date</label>
+            <input type="date" id="attDate" />
+          </div>
+        </div>
+        <div class="card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Staff</th>
+                <th>Status</th>
+                <th>Check-In</th>
+                <th>Check-Out</th>
+                <th>Hours</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="attendanceTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📈 Attendance vs. Sales Output</h3>
+        <p class="muted small">Correlates the number of staff present and hours worked with that day's sales.</p>
+        <div class="card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Staff Present</th>
+                <th>Total Hours</th>
+                <th>Bills Generated</th>
+                <th>Sales Total</th>
+              </tr>
+            </thead>
+            <tbody id="perfTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- Add / Edit Product Modal -->
+<div id="productModal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="productModalTitle">Add Product</h3>
+      <button class="modal-close" data-close="productModal">✕</button>
+    </div>
+    <form id="productForm">
+      <input type="hidden" id="pId" />
+      <div class="form-row">
+        <div class="form-col">
+          <label>Product Name</label>
+          <input type="text" id="pName" placeholder="e.g. Potato Chips" required />
+        </div>
+        <div class="form-col">
+          <label>Flavor / Variant</label>
+          <input type="text" id="pFlavor" placeholder="e.g. Masala" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-col">
+          <label>SKU (unique code)</label>
+          <input type="text" id="pSku" placeholder="e.g. CHIP-100-MASA" required />
+        </div>
+        <div class="form-col">
+          <label>Category</label>
+          <input type="text" id="pCategory" placeholder="e.g. Snacks" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-col">
+          <label>Unit</label>
+          <input type="text" id="pUnit" placeholder="e.g. Packet (100g)" />
+        </div>
+        <div class="form-col">
+          <label>Opening Stock</label>
+          <input type="number" id="pStock" min="0" value="0" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-col">
+          <label>Cost Price (₹)</label>
+          <input type="number" id="pCost" min="0" step="0.01" value="0" />
+        </div>
+        <div class="form-col">
+          <label>Selling Price (₹)</label>
+          <input type="number" id="pSell" min="0" step="0.01" value="0" required />
+        </div>
+        <div class="form-col">
+          <label>Reorder Level</label>
+          <input type="number" id="pReorder" min="0" value="10" />
+        </div>
+      </div>
+      <p id="productFormError" class="error-text"></p>
+      <button type="submit" class="btn btn-primary btn-block">Save Product</button>
+    </form>
+  </div>
+</div>
+
+<!-- Add / Edit Staff Modal -->
+<div id="staffModal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="staffModalTitle">Add Staff Member</h3>
+      <button class="modal-close" data-close="staffModal">✕</button>
+    </div>
+    <form id="staffForm">
+      <input type="hidden" id="sId" />
+      <div class="form-row">
+        <div class="form-col">
+          <label>Full Name</label>
+          <input type="text" id="sName" required />
+        </div>
+        <div class="form-col">
+          <label>Role</label>
+          <input type="text" id="sRole" placeholder="e.g. Cashier" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-col">
+          <label>Phone</label>
+          <input type="text" id="sPhone" />
+        </div>
+        <div class="form-col">
+          <label>Daily Wage (₹)</label>
+          <input type="number" id="sWage" min="0" value="0" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Staff Member</button>
+    </form>
+  </div>
+</div>
+
+<!-- Bill Receipt Modal (printable) -->
+<div id="receiptModal" class="modal-overlay hidden">
+  <div class="modal receipt-modal">
+    <div class="modal-header no-print">
+      <h3>Bill Receipt</h3>
+      <button class="modal-close" data-close="receiptModal">✕</button>
+    </div>
+    <div id="receiptContent" class="receipt"></div>
+    <div class="no-print">
+      <button class="btn btn-primary btn-block" onclick="window.print()">🖨️ Print Bill</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
